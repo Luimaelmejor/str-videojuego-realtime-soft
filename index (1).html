@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Juego STR Semáforo</title>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #222; }
+        canvas { background-color: #eee; border: 2px solid #fff; }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let players = {};
+        let currentLight = 'red'; 
+
+        const input = { up: false, down: false, left: false, right: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'w' || e.key === 'ArrowUp') input.up = true;
+            if (e.key === 's' || e.key === 'ArrowDown') input.down = true;
+            if (e.key === 'a' || e.key === 'ArrowLeft') input.left = true;
+            if (e.key === 'd' || e.key === 'ArrowRight') input.right = true;
+            socket.emit('playerInput', input);
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'w' || e.key === 'ArrowUp') input.up = false;
+            if (e.key === 's' || e.key === 'ArrowDown') input.down = false;
+            if (e.key === 'a' || e.key === 'ArrowLeft') input.left = false;
+            if (e.key === 'd' || e.key === 'ArrowRight') input.right = false;
+            socket.emit('playerInput', input);
+        });
+
+        socket.on('stateUpdate', (gameState) => {
+            players = gameState.players;
+            currentLight = gameState.trafficLight;
+        });
+
+        function drawTrafficLight() {
+            const lightW = 80, lightH = 200;
+            const lightX = (canvas.width / 2) - (lightW / 2);
+            const lightY = (canvas.height / 2) - (lightH / 2);
+
+            ctx.globalAlpha = 0.3; 
+            ctx.fillStyle = '#333';
+            ctx.fillRect(lightX, lightY, lightW, lightH);
+            ctx.globalAlpha = 1.0;
+
+            const radius = 25;
+            const spacing = 60;
+
+            ctx.beginPath();
+            ctx.arc(lightX + lightW/2, lightY + spacing * 0.5 + 5, radius, 0, Math.PI*2);
+            ctx.fillStyle = currentLight === 'red' ? '#ff0000' : '#550000';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(lightX + lightW/2, lightY + spacing * 1.5 + 5, radius, 0, Math.PI*2);
+            ctx.fillStyle = currentLight === 'yellow' ? '#ffff00' : '#555500';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(lightX + lightW/2, lightY + spacing * 2.5 + 5, radius, 0, Math.PI*2);
+            ctx.fillStyle = currentLight === 'green' ? '#00ff00' : '#005500';
+            ctx.fill();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawTrafficLight();
+
+            for (const id in players) {
+                const player = players[id];
+                
+                ctx.fillStyle = player.color; 
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, 15, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (id === socket.id) {
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+            requestAnimationFrame(draw);
+        }
+
+        draw();
+    </script>
+</body>
+</html>
